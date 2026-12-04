@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>마트 단위가격 계산기</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --surface: #ffffff;
+    --surface-2: #f1f4f9;
+    --text: #111827;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --win: #059669;
+    --win-bg: #ecfdf5;
+    --win-border: #6ee7b7;
+    --warn: #dc2626;
+    --warn-bg: #fef2f2;
+    --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1b2434;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --border: #253044;
+      --accent: #60a5fa;
+      --accent-soft: #172554;
+      --win: #34d399;
+      --win-bg: #064e3b;
+      --win-border: #059669;
+      --warn: #f87171;
+      --warn-bg: #450a0a;
+      --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 14px 14px calc(36px + env(safe-area-inset-bottom));
+    line-height: 1.4;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .title { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+  .header-actions { display: flex; gap: 6px; }
+  .btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  /* Category Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 5px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .tab {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 9px 4px;
+    border-radius: 10px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    font-family: inherit;
+  }
+  .tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Winner Banner */
+  .winner-banner {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+  .winner-banner.has-winner {
+    background: var(--win-bg);
+    border-color: var(--win-border);
+  }
+  .winner-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .winner-banner.has-winner .winner-label { color: var(--win); }
+  .winner-main {
+    font-size: 17px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .winner-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  /* Item Cards */
+  .items { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+  .item-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+    transition: border-color 0.15s;
+  }
+  .item-card.is-winner {
+    border-color: var(--win);
+  }
+  .item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .item-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+  .item-badge {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .item-card.is-winner .item-badge {
+    background: var(--win-bg);
+    color: var(--win);
+    border: 1px solid var(--win-border);
+  }
+  .item-name {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 700;
+    width: 100%;
+    outline: none;
+    padding: 2px 4px;
+    border-radius: 6px;
+    min-width: 0;
+  }
+  .item-name:focus { background: var(--surface-2); }
+  .scan-btn {
+    border: 1px solid var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 999px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    cursor: pointer;
+    flex: 0 0 auto;
+    font-family: inherit;
+  }
+  .scan-btn:active { transform: scale(0.96); }
+  .del-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 16px;
+    padding: 4px 6px;
+    cursor: pointer;
+    border-radius: 8px;
+    flex: 0 0 auto;
+  }
+  .del-btn:hover { background: var(--surface-2); }
+
+  .input-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  @media (min-width: 560px) {
+    .input-grid { grid-template-columns: 1.1fr 1.6fr; }
+  }
+  .field-box {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 10px;
+  }
+  .field-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .field-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .field-input {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 700;
+    width: 100%;
+    min-width: 0;
+    outline: none;
+    font-family: inherit;
+  }
+  .unit-select {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 4px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    outline: none;
+  }
+  .mul-sep {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .qty-input {
+    width: 52px;
+    text-align: center;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 4px 4px;
+    font-size: 14px;
+    font-weight: 700;
+    outline: none;
+    font-family: inherit;
+  }
+
+  /* Result footer inside card */
+  .item-result {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .unit-price {
+    font-size: 16px;
+    font-weight: 800;
+  }
+  .item-card.is-winner .unit-price { color: var(--win); }
+  .diff-pill {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 8px;
+  }
+  .diff-pill.win { background: var(--win-bg); color: var(--win); }
+  .diff-pill.lose { background: var(--warn-bg); color: var(--warn); }
+  .total-vol {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  /* OCR 결과 스니펫 */
+  .ocr-note {
+    margin-top: 10px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    border: 1px dashed var(--accent);
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--text);
+    opacity: 0;
+    transform: translateY(-4px);
+    transition: opacity 0.3s, transform 0.3s;
+  }
+  .ocr-note.show { opacity: 1; transform: none; }
+  .ocr-note .ocr-title { font-weight: 800; color: var(--accent); margin-bottom: 3px; }
+  .ocr-note .ocr-raw {
+    color: var(--muted);
+    white-space: pre-wrap;
+    word-break: break-all;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .add-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1.5px dashed var(--border);
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-bottom: 16px;
+    font-family: inherit;
+  }
+  .add-btn:active { background: var(--surface-2); }
+
+  /* Saved History */
+  .saved-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: var(--shadow);
+  }
+  .saved-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .saved-title { font-size: 13px; font-weight: 700; color: var(--muted); }
+  .saved-list { display: flex; flex-direction: column; gap: 6px; }
+  .saved-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--surface-2);
+    border-radius: 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .saved-row .main { font-weight: 700; }
+  .saved-row .sub { color: var(--muted); font-size: 11px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(12px);
+    background: rgba(17, 24, 39, 0.92);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 14px;
+    max-width: 86vw;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    z-index: 50;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* 붙여넣기 모달 (브라우저 테스트용 폴백) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.5);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 60;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    color: var(--text);
+    width: 100%;
+    max-width: 720px;
+    border-radius: 18px 18px 0 0;
+    padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+    max-height: 86vh;
+    overflow-y: auto;
+  }
+  .modal h3 { margin: 0 0 6px; font-size: 15px; }
+  .modal p { margin: 0 0 10px; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .modal textarea {
+    width: 100%;
+    min-height: 132px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface-2);
+    color: var(--text);
+    padding: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+    font-family: inherit;
+  }
+  .modal-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .modal-actions .btn { flex: 1; padding: 11px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="title">🛒 마트 단위가격 계산기</div>
+    <div class="header-actions">
+      <button type="button" class="btn" id="sampleBtn">예시</button>
+      <button type="button" class="btn" id="resetBtn">초기화</button>
+      <button type="button" class="btn btn-primary" id="saveBtn">기록 저장</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <button type="button" class="tab active" data-cat="weight">⚖️ 무게 (100g당)</button>
+    <button type="button" class="tab" data-cat="volume">💧 부피 (100ml당)</button>
+    <button type="button" class="tab" data-cat="count">📦 개수 (1개당)</button>
+  </div>
+
+  <div class="winner-banner" id="winnerBanner">
+    <div class="winner-label">비교 결과</div>
+    <div class="winner-main">가격과 용량을 입력해 주세요</div>
+    <div class="winner-sub">2개 이상 입력하면 가장 저렴한 상품을 자동으로 골라드려요.</div>
+  </div>
+
+  <div class="items" id="itemsContainer"></div>
+
+  <button type="button" class="add-btn" id="addItemBtn">+ 비교 상품 추가</button>
+
+  <div class="saved-card" id="savedCard" style="display:none;">
+    <div class="saved-head">
+      <div class="saved-title">최근 저장한 비교</div>
+      <button type="button" class="btn" id="clearSavedBtn" style="padding:4px 8px; font-size:11px;">비우기</button>
+    </div>
+    <div class="saved-list" id="savedList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-backdrop" id="pasteModal">
+  <div class="modal">
+    <h3>가격표 글자 붙여넣기</h3>
+    <p>가격표에서 인식된 글자를 그대로 붙여넣으면 가격·용량·묶음 수량을 자동으로 채워 드려요. 앱에서는 카메라/갤러리 스캔이 바로 됩니다.</p>
+    <textarea id="pasteText" placeholder="예)&#10;CJ 햇반 210g × 6입&#10;정상가 12,900원&#10;판매가 9,800원"></textarea>
+    <div class="modal-actions">
+      <button type="button" class="btn" id="pasteSampleBtn">샘플 넣기</button>
+      <button type="button" class="btn" id="pasteCancelBtn">취소</button>
+      <button type="button" class="btn btn-primary" id="pasteApplyBtn">적용</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+
+  const CAT_META = {
+    weight: { baseLabel: "100g당", baseDiv: 100, units: [{ v: "g", l: "g", mul: 1 }, { v: "kg", l: "kg", mul: 1000 }], defaultUnit: "g", placeholderAmt: "500" },
+    volume: { baseLabel: "100ml당", baseDiv: 100, units: [{ v: "ml", l: "ml", mul: 1 }, { v: "L", l: "L", mul: 1000 }], defaultUnit: "L", placeholderAmt: "2" },
+    count:  { baseLabel: "1개당", baseDiv: 1, units: [{ v: "개", l: "개", mul: 1 }, { v: "매", l: "매", mul: 1 }, { v: "롤", l: "롤", mul: 1 }], defaultUnit: "개", placeholderAmt: "30" }
+  };
+
+  let state = loadState() || {
+    cat: "weight",
+    items: [
+      { id: 1, name: "", price: "", amount: "", unit: "g", pack: "1" },
+      { id: 2, name: "", price: "", amount: "", unit: "g", pack: "1" }
+    ],
+    nextId: 3
+  };
+
+  function loadState() {
+    try { return JSON.parse(localStorage.getItem("mart_calc_state")); } catch (e) { return null; }
+  }
+  function saveState() {
+    try { localStorage.setItem("mart_calc_state", JSON.stringify(state)); } catch (e) {}
+  }
+
+  function fmt(n, d = 0) {
+    return Number(n).toLocaleString("ko-KR", { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function computeResults() {
+    const meta = CAT_META[state.cat];
+    const unitMap = Object.fromEntries(meta.units.map(u => [u.v, u.mul]));
+    return state.items.map((item, idx) => {
+      const price = Number(String(item.price).replace(/,/g, ""));
+      const amount = Number(String(item.amount).replace(/,/g, ""));
+      const pack = Math.max(1, Number(item.pack) || 1);
+      const mul = unitMap[item.unit] || 1;
+      const totalBase = amount * mul * pack;
+      const valid = price > 0 && totalBase > 0;
+      const unitPrice = valid ? (price / totalBase) * meta.baseDiv : null;
+      return {
+        ...item,
+        displayName: String(item.name || "").trim() || `상품 ${String.fromCharCode(65 + idx)}`,
+        priceNum: price,
+        totalBase,
+        unitPrice,
+        valid
+      };
+    });
+  }
+
+  function renderBanner(results) {
+    const meta = CAT_META[state.cat];
+    const banner = document.getElementById("winnerBanner");
+    const valid = results.filter(r => r.valid);
+
+    if (valid.length === 0) {
+      banner.className = "winner-banner";
+      banner.innerHTML = `
+        <div class="winner-label">비교 결과</div>
+        <div class="winner-main">가격과 용량을 입력해 주세요</div>
+        <div class="winner-sub">📷 스캔으로 가격표를 읽거나 직접 입력하면 바로 비교해 드려요.</div>
+      `;
+      return;
+    }
+
+    const sorted = [...valid].sort((a, b) => a.unitPrice - b.unitPrice);
+    const best = sorted[0];
+    const dec = best.unitPrice < 100 ? 1 : 0;
+
+    if (valid.length === 1) {
+      banner.className = "winner-banner has-winner";
+      banner.innerHTML = `
+        <div class="winner-label">단위가격 계산</div>
+        <div class="winner-main num">${escapeHtml(best.displayName)}: ${meta.baseLabel} ${fmt(best.unitPrice, dec)}원</div>
+        <div class="winner-sub">상품을 하나 더 입력하면 가격 차이를 바로 비교해 드려요.</div>
+      `;
+      return;
+    }
+
+    const second = sorted[1];
+    const diffAmt = second.unitPrice - best.unitPrice;
+    const savePct = second.unitPrice > 0 ? (diffAmt / second.unitPrice) * 100 : 0;
+    const isTie = Math.abs(diffAmt) < 0.01;
+
+    banner.className = "winner-banner has-winner";
+    if (isTie) {
+      banner.innerHTML = `
+        <div class="winner-label">🏆 동일 최저가</div>
+        <div class="winner-main num">${meta.baseLabel} ${fmt(best.unitPrice, dec)}원으로 같아요</div>
+        <div class="winner-sub">단위당 가격이 똑같으니 필요한 용량으로 고르시면 돼요.</div>
+      `;
+    } else {
+      banner.innerHTML = `
+        <div class="winner-label">🏆 가장 저렴한 상품</div>
+        <div class="winner-main num">${escapeHtml(best.displayName)} · ${meta.baseLabel} ${fmt(best.unitPrice, dec)}원</div>
+        <div class="winner-sub num">${escapeHtml(second.displayName)}보다 ${savePct.toFixed(1)}% 더 저렴해요 (${meta.baseLabel} ${fmt(diffAmt, dec)}원 절약)</div>
+      `;
+    }
+  }
+
+  function renderItems() {
+    const meta = CAT_META[state.cat];
+    document.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.cat === state.cat));
+
+    const results = computeResults();
+    const valid = results.filter(r => r.valid);
+    const minUnit = valid.length > 0 ? Math.min(...valid.map(r => r.unitPrice)) : null;
+
+    renderBanner(results);
+
+    const container = document.getElementById("itemsContainer");
+    container.innerHTML = "";
+
+    results.forEach((r, idx) => {
+      const isWinner = r.valid && minUnit !== null && Math.abs(r.unitPrice - minUnit) < 0.01;
+      const dec = r.valid && r.unitPrice < 100 ? 1 : 0;
+      const diffPct = (r.valid && minUnit > 0 && !isWinner) ? ((r.unitPrice - minUnit) / minUnit) * 100 : 0;
+      const diffWon = (r.valid && minUnit !== null && !isWinner) ? (r.unitPrice - minUnit) : 0;
+
+      const card = document.createElement("div");
+      card.className = "item-card" + (isWinner ? " is-winner" : "");
+
+      const unitOptions = meta.units.map(u => `<option value="${u.v}" ${r.unit === u.v ? "selected" : ""}>${u.l}</option>`).join("");
+      const baseUnitName = meta.units[0].l;
+
+      let resultHtml = `<div class="item-result"><span class="total-vol">가격과 용량을 입력하면 바로 계산돼요</span></div>`;
+      if (r.valid) {
+        const badgeHtml = isWinner
+          ? `<span class="diff-pill win">최저가</span>`
+          : `<span class="diff-pill lose num">+${diffPct.toFixed(1)}% (+${fmt(diffWon, dec)}원)</span>`;
+        resultHtml = `
+          <div class="item-result">
+            <div>
+              <div class="unit-price num">${meta.baseLabel} ${fmt(r.unitPrice, dec)}원</div>
+              <div class="total-vol num">총 ${fmt(r.totalBase)}${baseUnitName} · ${fmt(r.priceNum)}원</div>
+            </div>
+            ${valid.length > 1 ? badgeHtml : ""}
+          </div>
+        `;
+      }
+
+      card.innerHTML = `
+        <div class="item-top">
+          <div class="item-name-wrap">
+            <span class="item-badge">${isWinner ? "🏆 최저가" : `상품 ${String.fromCharCode(65 + idx)}`}</span>
+            <input class="item-name" type="text" placeholder="상품명 입력 (선택)" value="${escapeHtml(r.name)}" data-idx="${idx}" data-field="name" />
+          </div>
+          <button type="button" class="scan-btn" data-scan="${idx}">📷 가격표 스캔</button>
+          ${state.items.length > 2 ? `<button type="button" class="del-btn" data-del="${idx}" title="삭제">✕</button>` : ""}
+        </div>
+        <div class="input-grid">
+          <div class="field-box">
+            <div class="field-label">가격 (원)</div>
+            <div class="field-row">
+              <input class="field-input num" type="text" inputmode="numeric" placeholder="예: 12900" value="${escapeHtml(r.price)}" data-idx="${idx}" data-field="price" />
+              <span style="font-size:13px; color:var(--muted); font-weight:700;">원</span>
+            </div>
+          </div>
+          <div class="field-box">
+            <div class="field-label">용량 / 수량 × 묶음</div>
+            <div class="field-row">
+              <input class="field-input num" type="text" inputmode="decimal" placeholder="예: ${meta.placeholderAmt}" value="${escapeHtml(r.amount)}" data-idx="${idx}" data-field="amount" />
+              <select class="unit-select" data-idx="${idx}" data-field="unit">${unitOptions}</select>
+              <span class="mul-sep">×</span>
+              <input class="qty-input num" type="text" inputmode="numeric" value="${escapeHtml(r.pack)}" data-idx="${idx}" data-field="pack" />
+            </div>
+          </div>
+        </div>
+        ${resultHtml}
+      `;
+      container.appendChild(card);
+    });
+
+    container.querySelectorAll("input, select").forEach(el => {
+      el.addEventListener("input", onFieldChange);
+      el.addEventListener("change", onFieldChange);
+    });
+    container.querySelectorAll("[data-del]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.items.splice(Number(btn.dataset.del), 1);
+        saveState();
+        renderItems();
+      });
+    });
+    container.querySelectorAll("[data-scan]").forEach(btn => {
+      btn.addEventListener("click", () => startScan(Number(btn.dataset.scan)));
+    });
+  }
+
+  function onFieldChange(e) {
+    const idx = Number(e.target.dataset.idx);
+    const field = e.target.dataset.field;
+    if (!state.items[idx]) return;
+    state.items[idx][field] = e.target.value;
+    saveState();
+    if (field === "unit") {
+      renderItems();
+      return;
+    }
+    updateCalculationsInPlace();
+  }
+
+  function updateCalculationsInPlace() {
+    const meta = CAT_META[state.cat];
+    const results = computeResults();
+    const valid = results.filter(r => r.valid);
+    const minUnit = valid.length > 0 ? Math.min(...valid.map(r => r.unitPrice)) : null;
+    renderBanner(results);
+
+    const cards = document.querySelectorAll(".item-card");
+    const baseUnitName = meta.units[0].l;
+    results.forEach((r, idx) => {
+      const card = cards[idx];
+      if (!card) return;
+      const isWinner = r.valid && minUnit !== null && Math.abs(r.unitPrice - minUnit) < 0.01;
+      card.classList.toggle("is-winner", isWinner);
+      const badge = card.querySelector(".item-badge");
+      if (badge) badge.textContent = isWinner ? "🏆 최저가" : `상품 ${String.fromCharCode(65 + idx)}`;
+
+      const resBox = card.querySelector(".item-result");
+      if (!resBox) return;
+      if (!r.valid) {
+        resBox.innerHTML = `<span class="total-vol">가격과 용량을 입력하면 바로 계산돼요</span>`;
+      } else {
+        const dec = r.unitPrice < 100 ? 1 : 0;
+        const diffPct = (minUnit > 0 && !isWinner) ? ((r.unitPrice - minUnit) / minUnit) * 100 : 0;
+        const diffWon = (minUnit !== null && !isWinner) ? (r.unitPrice - minUnit) : 0;
+        const badgeHtml = isWinner
+          ? `<span class="diff-pill win">최저가</span>`
+          : `<span class="diff-pill lose num">+${diffPct.toFixed(1)}% (+${fmt(diffWon, dec)}원)</span>`;
+        resBox.innerHTML = `
+          <div>
+            <div class="unit-price num">${meta.baseLabel} ${fmt(r.unitPrice, dec)}원</div>
+            <div class="total-vol num">총 ${fmt(r.totalBase)}${baseUnitName} · ${fmt(r.priceNum)}원</div>
+          </div>
+          ${valid.length > 1 ? badgeHtml : ""}
+        `;
+      }
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+  }
+
+  /* =========================================================
+     OCR 가격표 파서
+     ========================================================= */
+
+  const OCR_SAMPLE_TEXT = [
+    "[특가] CJ 햇반 210g × 6입",
+    "정상가 12,900원",
+    "판매가 9,800원",
+    "(100g당 778원)"
+  ].join("\n");
+
+  const COUNT_UNIT_MAP = { "개": "개", "매": "매", "롤": "롤", "장": "매", "봉": "개", "팩": "개", "포": "개", "정": "개", "캔": "개", "병": "개", "봉지": "개" };
+
+  const UNIT_PRICE_PATTERNS = [
+    /\(?\s*(?:100|10)\s*(?:g|ml)\s*(?:당|기준)\s*[:：]?\s*[\d,]+(?:\.\d+)?\s*원?\s*\)?/gi,
+    /\(?\s*[\d,]+(?:\.\d+)?\s*원\s*\/\s*(?:100\s*)?(?:g|ml|kg|L|개|매|입|롤|장|봉)\s*\)?/gi,
+    /\(?\s*(?:1\s*)?(?:g|kg|ml|L|개|매|입|롤|장|봉)\s*당\s*[\d,]+(?:\.\d+)?\s*원?\s*\)?/gi,
+    /단가\s*[:：]?\s*[\d,]+(?:\.\d+)?\s*원?/gi,
+    /(?:100|10)\s*(?:g|ml)\s*(?:당|기준)/gi,
+    /[\d,]+(?:\.\d+)?\s*원\s*당/gi
+  ];
+
+  function normalizeOcrText(raw) {
+    let t = String(raw == null ? "" : raw);
+    t = t.replace(/\r\n?/g, "\n");
+    t = t.replace(/[\u00a0\u2000-\u200b\u3000]/g, " ");
+    t = t.replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    t = t.replace(/[，]/g, ",").replace(/[．]/g, ".").replace(/[：]/g, ":");
+    t = t.replace(/[₩￦]/g, "원 ");
+    t = t.replace(/㎏/g, "kg").replace(/㎖/g, "ml").replace(/[ℓ]/g, "L");
+    t = t.replace(/밀리리터|미리리터/g, "ml").replace(/리터/g, "L");
+    t = t.replace(/킬로그램|키로그램|킬로|키로/g, "kg").replace(/그램/g, "g");
+    t = t.replace(/Ml|ML|mL/g, "ml");
+    t = t.replace(/(\d)\s*[xX×✕✖*]\s*(?=\d)/g, "$1 × ");
+    t = t.replace(/(^|[\s)\]])[xX*]\s*(?=\d)/g, "$1× ");
+    t = t.replace(/[✕✖]/g, "×");
+    t = t.replace(/[ \t]+/g, " ");
+    return t;
+  }
+
+  function stripUnitPrice(text) {
+    let t = text;
+    UNIT_PRICE_PATTERNS.forEach(re => { t = t.replace(re, " "); });
+    return t;
+  }
+
+  function lineAt(text, idx) {
+    const s = text.lastIndexOf("\n", idx - 1) + 1;
+    let e = text.indexOf("\n", idx);
+    if (e === -1) e = text.length;
+    return text.slice(s, e);
+  }
+
+  function extractPrice(text) {
+    const re = /(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(원)?/g;
+    const cands = [];
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const rawNum = m[1];
+      const hasWon = !!m[2];
+      const start = m.index;
+      const end = re.lastIndex;
+      const value = Number(rawNum.replace(/,/g, ""));
+      if (!isFinite(value) || value <= 0) continue;
+
+      const before = text.slice(Math.max(0, start - 16), start);
+      const after = text.slice(end, end + 10);
+
+      if (/^\s*(kg|g|ml|L)(?![A-Za-z])/.test(after)) continue;
+      if (/^\s*(개입|입|개|매|롤|봉지|봉|팩|포|정|캔|병)(?![가-힣])/.test(after)) continue;
+      if (/^\s*(%|％)/.test(after)) continue;
+
+      if (hasWon) {
+        if (value < 50) continue;
+      } else {
+        if (value < 100) continue;
+        if (!rawNum.includes(",") && rawNum.replace(/\D/g, "").length > 6) continue;
+        if (/×\s*$/.test(before)) continue;
+      }
+
+      let score = 0;
+      if (hasWon) score += 30;
+      if (rawNum.includes(",")) score += 5;
+      if (value >= 1000) score += 3;
+
+      const ctx = before.replace(/\s+/g, "");
+      if (/(판매가|판매|특가|행사가|행사|할인가|할인|최저가|현재가|가격|금액)$/.test(ctx)) score += 70;
+      if (/(정상가|소비자가|원가|기존가|정가|정상)$/.test(ctx)) score -= 90;
+      if (/(할인|DC|dc|%)$/.test(ctx)) score -= 60;
+      if (/^\s*(%|％|할인|DC|dc)/.test(after)) score -= 40;
+      if (/^\s*(→|➜|->|▶|➡|~)/.test(after)) score -= 60;
+
+      const line = lineAt(text, start);
+      if (/판매가|특가|행사|할인가|최저가|세일/.test(line)) score += 20;
+      if (/정상가|소비자가|원가|정가/.test(line)) score -= 20;
+
+      cands.push({ value: value, score: score, start: start, raw: rawNum + (hasWon ? "원" : "") });
+    }
+
+    if (!cands.length) return null;
+    cands.sort((a, b) => (b.score - a.score) || (b.value - a.value));
+    return cands[0];
+  }
+
+  function extractUnits(text) {
+    const res = { weight: [], volume: [], count: [], ip: [], gaeIp: [], mul: [], plus: [] };
+    let m;
+
+    const weightRe = /(\d+(?:[.,]\d+)?)\s*(kg|g)(?![A-Za-z가-힣])/gi;
+    while ((m = weightRe.exec(text)) !== null) {
+      const v = Number(m[1].replace(",", "."));
+      if (!isFinite(v) || v <= 0) continue;
+      const u = m[2].toLowerCase();
+      res.weight.push({ value: v, unit: u === "kg" ? "kg" : "g", base: u === "kg" ? v * 1000 : v, index: m.index, text: m[0] });
+    }
+
+    const volumeRe = /(\d+(?:[.,]\d+)?)\s*(ml|L)(?![A-Za-z])/g;
+    while ((m = volumeRe.exec(text)) !== null) {
+      const v = Number(m[1].replace(",", "."));
+      if (!isFinite(v) || v <= 0) continue;
+      const u = m[2];
+      res.volume.push({ value: v, unit: u === "ml" ? "ml" : "L", base: u === "ml" ? v : v * 1000, index: m.index, text: m[0] });
+    }
+
+    const unitRe = /(\d+(?:[.,]\d+)?)\s*(개입|봉지|입|개|매|롤|장|봉|팩|포|정|캔|병)/g;
+    while ((m = unitRe.exec(text)) !== null) {
+      const v = Number(m[1].replace(",", "."));
+      if (!isFinite(v) || v <= 0) continue;
+      const raw = m[2];
+      if (raw === "개입") { res.gaeIp.push({ value: v, index: m.index, text: m[0] }); continue; }
+      if (raw === "입") { res.ip.push({ value: v, index: m.index, text: m[0] }); continue; }
+      res.count.push({ value: v, unit: COUNT_UNIT_MAP[raw] || "개", index: m.index, text: m[0] });
+    }
+
+    const mulRe = /×\s*(\d+(?:\.\d+)?)/g;
+    while ((m = mulRe.exec(text)) !== null) {
+      const v = Number(m[1]);
+      if (isFinite(v) && v > 1) res.mul.push({ value: v, index: m.index, text: m[0] });
+    }
+
+    const plusRe = /(\d+)\s*\+\s*(\d+)/g;
+    while ((m = plusRe.exec(text)) !== null) {
+      const a = Number(m[1]), b = Number(m[2]);
+      if (a > 0 && b > 0 && a + b > 1) res.plus.push({ value: a + b, index: m.index, text: m[0] });
+    }
+
+    return res;
+  }
+
+  function pickLargest(list) {
+    if (!list || !list.length) return null;
+    return list.reduce((best, cur) => (cur.base > best.base ? cur : best), list[0]);
+  }
+
+  function trimNum(n) {
+    const num = Number(n);
+    if (!isFinite(num)) return "";
+    return String(Math.round(num * 1000) / 1000).replace(/\.0+$/, "");
+  }
+
+  function guessName(text) {
+    const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+    for (const line of lines) {
+      if (/^[\d,.\s원×xX~\-+()]+$/.test(line)) continue;
+      if (/^(판매가|정상가|소비자가|할인가|가격|단가|행사가)/.test(line)) continue;
+      let name = line
+        .replace(/^[\[\(（【][^\]\)）】]{0,10}[\]\)）】]\s*/, "")
+        .replace(/[\d,]+(?:\.\d+)?\s*원/g, " ")
+        .replace(/\s*(정상가|판매가|소비자가|할인가|행사가|단가|특가).*$/, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (name.length < 2) continue;
+      if (/^[\d,.\s개입매롤장팩봉x×+~\-]+$/.test(name)) continue;
+      return name.slice(0, 28);
+    }
+    return "";
+  }
+
+  function parsePriceTag(raw) {
+    const text = normalizeOcrText(raw);
+    const clean = stripUnitPrice(text);
+
+    const priceCand = extractPrice(clean);
+    const units = extractUnits(clean);
+
+    const w = pickLargest(units.weight);
+    const v = pickLargest(units.volume);
+    const c = pickLargest(units.count);
+
+    let cat = null, amount = "", unit = "", amountSource = null;
+
+    if (w) { cat = "weight"; amount = trimNum(w.value); unit = w.unit; amountSource = "weight"; }
+    else if (v) { cat = "volume"; amount = trimNum(v.value); unit = v.unit; amountSource = "volume"; }
+    else if (c) { cat = "count"; amount = trimNum(c.value); unit = c.unit; amountSource = "count"; }
+    else if (units.ip.length) { cat = "count"; amount = trimNum(units.ip[0].value); unit = "개"; amountSource = "ip"; }
+    else if (units.gaeIp.length) { cat = "count"; amount = trimNum(units.gaeIp[0].value); unit = "개"; amountSource = "gaeIp"; }
+
+    let pack = 1;
+    if (amountSource === "weight" || amountSource === "volume") {
+      if (units.mul.length) pack = units.mul[0].value;
+      else if (units.gaeIp.length) pack = units.gaeIp[0].value;
+      else if (units.plus.length) pack = units.plus[0].value;
+      else if (units.ip.length) pack = units.ip[0].value;
+      else if (c) pack = c.value;
+    } else if (amountSource === "count") {
+      if (units.mul.length) pack = units.mul[0].value;
+      else if (units.plus.length) pack = units.plus[0].value;
+      else if (units.gaeIp.length) pack = units.gaeIp[0].value;
+      else {
+        const bundle = units.count.find(x => /(팩|봉|포)$/.test(x.text) && x.value > 1 && x.index > (c ? c.index : 0));
+        if (bundle) pack = bundle.value;
+      }
+    }
+    if (!isFinite(pack) || pack < 1) pack = 1;
+
+    const price = priceCand ? priceCand.value : null;
+    const name = guessName(clean);
+
+    const parts = [];
+    if (price !== null) parts.push(fmt(price) + "원");
+    if (amount !== "") parts.push(amount + unit + (pack > 1 ? " × " + pack : ""));
+    const summary = parts.length ? parts.join(" · ") : "";
+
+    const snippet = text.replace(/\n+/g, " · ").replace(/\s+/g, " ").trim().slice(0, 160);
+
+    return {
+      price: price,
+      amount: amount,
+      unit: unit,
+      pack: pack,
+      cat: cat,
+      name: name,
+      summary: summary,
+      snippet: snippet,
+      hasPrice: price !== null,
+      hasAmount: amount !== ""
+    };
+  }
+
+  /* =========================================================
+     스캔 → OCR 결과 반영
+     ========================================================= */
+
+  let lastScanIdx = 0;
+
+  function hasNativeOcr() {
+    return !!(window.AndroidOcr && typeof window.AndroidOcr.pickImage === "function");
+  }
+
+  function startScan(idx) {
+    lastScanIdx = idx;
+    if (hasNativeOcr()) {
+      try {
+        window.AndroidOcr.pickImage(idx);
+        return;
+      } catch (e) {
+        showToast("카메라를 열지 못했어요. 글자를 붙여넣어 주세요.");
+      }
+    }
+    openPasteModal(idx);
+  }
+
+  function applyOcrText(idx, rawText) {
+    if (!state.items[idx]) return false;
+    const parsed = parsePriceTag(rawText);
+    const item = state.items[idx];
+
+    if (parsed.cat && CAT_META[parsed.cat]) {
+      state.cat = parsed.cat;
+      const meta = CAT_META[state.cat];
+      const validUnits = meta.units.map(u => u.v);
+      state.items.forEach(it => {
+        if (validUnits.indexOf(it.unit) < 0) it.unit = meta.defaultUnit;
+      });
+    }
+
+    if (parsed.hasPrice) item.price = String(parsed.price);
+    if (parsed.hasAmount) item.amount = parsed.amount;
+    if (parsed.unit) item.unit = parsed.unit;
+    if (parsed.pack > 1) item.pack = String(parsed.pack);
+    if (!String(item.name || "").trim() && parsed.name) item.name = parsed.name;
+
+    saveState();
+    renderItems();
+    showOcrNote(idx, parsed);
+
+    if (!parsed.hasPrice && !parsed.hasAmount) {
+      showToast("가격·용량을 찾지 못했어요. 직접 입력하거나 다시 스캔해 주세요.");
+    } else if (!parsed.hasPrice) {
+      showToast("가격을 찾지 못했어요. 가격만 직접 입력해 주세요.");
+    } else if (!parsed.hasAmount) {
+      showToast("용량·수량을 찾지 못했어요. 직접 입력해 주세요.");
+    } else {
+      showToast("가격표에서 " + parsed.summary + " 인식 완료");
+    }
+    return true;
+  }
+
+  function showOcrNote(idx, parsed) {
+    const cards = document.querySelectorAll(".item-card");
+    const card = cards[idx];
+    if (!card) return;
+
+    const old = card.querySelector(".ocr-note");
+    if (old) old.remove();
+
+    const note = document.createElement("div");
+    note.className = "ocr-note";
+    note.innerHTML = `
+      <div class="ocr-title">${parsed.summary ? "📷 인식: " + escapeHtml(parsed.summary) : "📷 가격표를 읽었어요"}</div>
+      <div class="ocr-raw">${escapeHtml(parsed.snippet || "(인식된 글자 없음)")}</div>
+    `;
+    card.appendChild(note);
+    requestAnimationFrame(() => note.classList.add("show"));
+    setTimeout(() => {
+      note.classList.remove("show");
+      setTimeout(() => { if (note.parentNode) note.remove(); }, 400);
+    }, 10000);
+  }
+
+  /* 네이티브(ML Kit) → 웹 콜백 */
+  window.onOcrResult = function(idx, rawText, error) {
+    const i = Number(idx);
+    if (!state.items[i]) return;
+    if (error) {
+      showToast(String(error));
+      return;
+    }
+    if (!rawText || !String(rawText).trim()) {
+      showToast("글자를 찾지 못했어요. 가까이에서 다시 찍어 주세요.");
+      return;
+    }
+    lastScanIdx = i;
+    applyOcrText(i, String(rawText));
+  };
+
+  /* 붙여넣기 모달 (앱 밖 브라우저/테스트용) */
+  const pasteModal = document.getElementById("pasteModal");
+  const pasteText = document.getElementById("pasteText");
+
+  function openPasteModal(idx) {
+    lastScanIdx = idx;
+    pasteText.value = "";
+    pasteModal.classList.add("open");
+    setTimeout(() => { try { pasteText.focus(); } catch (e) {} }, 100);
+  }
+  function closePasteModal() {
+    pasteModal.classList.remove("open");
+  }
+
+  document.getElementById("pasteCancelBtn").addEventListener("click", closePasteModal);
+  document.getElementById("pasteSampleBtn").addEventListener("click", () => {
+    pasteText.value = OCR_SAMPLE_TEXT;
+  });
+  document.getElementById("pasteApplyBtn").addEventListener("click", () => {
+    const text = pasteText.value.trim();
+    if (!text) { showToast("붙여넣을 글자가 없어요."); return; }
+    closePasteModal();
+    applyOcrText(lastScanIdx, text);
+  });
+  pasteModal.addEventListener("click", (e) => {
+    if (e.target === pasteModal) closePasteModal();
+  });
+
+  /* 토스트 */
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  /* =========================================================
+     기존 계산기 동작
+     ========================================================= */
+
+  document.querySelectorAll(".tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      const cat = tab.dataset.cat;
+      if (state.cat === cat) return;
+      state.cat = cat;
+      const defUnit = CAT_META[cat].defaultUnit;
+      state.items.forEach(it => { it.unit = defUnit; });
+      saveState();
+      renderItems();
+    });
+  });
+
+  document.getElementById("addItemBtn").addEventListener("click", () => {
+    state.items.push({ id: state.nextId++, name: "", price: "", amount: "", unit: CAT_META[state.cat].defaultUnit, pack: "1" });
+    saveState();
+    renderItems();
+  });
+
+  document.getElementById("resetBtn").addEventListener("click", () => {
+    const defUnit = CAT_META[state.cat].defaultUnit;
+    state.items = [
+      { id: state.nextId++, name: "", price: "", amount: "", unit: defUnit, pack: "1" },
+      { id: state.nextId++, name: "", price: "", amount: "", unit: defUnit, pack: "1" }
+    ];
+    saveState();
+    renderItems();
+  });
+
+  document.getElementById("sampleBtn").addEventListener("click", () => {
+    state.cat = "volume";
+    state.items = [
+      { id: state.nextId++, name: "생수 2L 6병", price: "5400", amount: "2", unit: "L", pack: "6" },
+      { id: state.nextId++, name: "생수 500ml 20병", price: "6800", amount: "500", unit: "ml", pack: "20" }
+    ];
+    saveState();
+    renderItems();
+  });
+
+  function renderSaved() {
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("mart_calc_saved") || "[]"); } catch (e) {}
+    const card = document.getElementById("savedCard");
+    const listEl = document.getElementById("savedList");
+    if (!list.length) { card.style.display = "none"; return; }
+    card.style.display = "block";
+    listEl.innerHTML = list.map((entry, idx) => `
+      <div class="saved-row" data-load="${idx}">
+        <div>
+          <div class="main">${escapeHtml(entry.summary)}</div>
+          <div class="sub">${escapeHtml(entry.time)}</div>
+        </div>
+        <span style="color:var(--accent); font-weight:700;">불러오기</span>
+      </div>
+    `).join("");
+    listEl.querySelectorAll("[data-load]").forEach(row => {
+      row.addEventListener("click", () => {
+        const entry = list[Number(row.dataset.load)];
+        if (entry && entry.snapshot) {
+          state = JSON.parse(JSON.stringify(entry.snapshot));
+          saveState();
+          renderItems();
+        }
+      });
+    });
+  }
+
+  document.getElementById("saveBtn").addEventListener("click", () => {
+    const meta = CAT_META[state.cat];
+    const results = computeResults().filter(r => r.valid);
+    if (!results.length) { showToast("저장할 계산 결과가 없어요."); return; }
+    const sorted = [...results].sort((a, b) => a.unitPrice - b.unitPrice);
+    const best = sorted[0];
+    const dec = best.unitPrice < 100 ? 1 : 0;
+    const summary = `🏆 ${best.displayName} (${meta.baseLabel} ${fmt(best.unitPrice, dec)}원) 외 ${results.length - 1}건`;
+    const now = new Date();
+    const time = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    let list = [];
+    try { list = JSON.parse(localStorage.getItem("mart_calc_saved") || "[]"); } catch (e) {}
+    list.unshift({ summary, time, snapshot: JSON.parse(JSON.stringify(state)) });
+    try { localStorage.setItem("mart_calc_saved", JSON.stringify(list.slice(0, 8))); } catch (e) {}
+    renderSaved();
+    showToast("비교 결과를 저장했어요.");
+  });
+
+  document.getElementById("clearSavedBtn").addEventListener("click", () => {
+    try { localStorage.removeItem("mart_calc_saved"); } catch (e) {}
+    renderSaved();
+  });
+
+  renderItems();
+  renderSaved();
+
+  // 바깥 코드(테스트/디버깅)에서 파서를 확인할 수 있게 노출
+  window.MartOcrParser = { parsePriceTag: parsePriceTag, normalizeOcrText: normalizeOcrText, stripUnitPrice: stripUnitPrice };
+})();
+</script>
+</body>
+</html>

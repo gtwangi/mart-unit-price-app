@@ -26,7 +26,7 @@ mart-unit-price-app/
 │   ├── res/                                # 레이아웃·테마·아이콘·FileProvider 경로
 │   └── AndroidManifest.xml
 ├── .github/workflows/android-build.yml    # 푸시하면 Debug APK 자동 빌드 + Artifact 업로드
-└── .github/workflows/android-release.yml  # 서명된 AAB(플레이스토어용), 수동 실행 전용
+└── (선택) android-release.yml              # 서명된 AAB(플레이스토어용) — 아래 부록 참고
 ```
 
 웹 UI는 `window.AndroidOcr.pickImage(idx)` 를 호출해 네이티브 카메라/갤러리를 열고, 결과는 `window.onOcrResult(idx, rawText, error)` 로 돌려받습니다. 브라우저에서 열면 같은 버튼이 "글자 붙여넣기" 창으로 동작해 파서를 그대로 시험할 수 있습니다.
@@ -69,9 +69,70 @@ mart-unit-price-app/
    | `ANDROID_KEYSTORE_PASSWORD` | 키스토어 비밀번호 |
    | `ANDROID_KEY_ALIAS` | `upload` |
    | `ANDROID_KEY_PASSWORD` | 키 비밀번호 |
-3. **릴리즈 빌드** — Actions 탭에서 `Android Release Build (Play Store)` 수동 실행 → `app-release-aab` 아티팩트가 `app-release.aab`.
-4. **Play Console** 에서 새 앱 만들고 `app-release.aab` 업로드. 이후 버전을 올릴 때는 `app/build.gradle.kts` 의 `versionCode`(정수, 반드시 증가)와 `versionName` 을 수정합니다.
-5. Play App Signing 을 쓰면 업로드 키는 구글에 위임되고, 위 키는 업로드 서명에만 쓰입니다.
+3. **릴리즈 워크플로 추가** — 아래 파일을 `.github/workflows/android-release.yml` 로 저장소에 추가합니다.
+4. **릴리즈 빌드** — Actions 탭에서 `Android Release Build (Play Store)` 수동 실행 → `app-release-aab` 아티팩트가 `app-release.aab`.
+5. **Play Console** 에서 새 앱 만들고 `app-release.aab` 업로드. 이후 버전을 올릴 때는 `app/build.gradle.kts` 의 `versionCode`(정수, 반드시 증가)와 `versionName` 을 수정합니다.
+6. Play App Signing 을 쓰면 업로드 키는 구글에 위임되고, 위 키는 업로드 서명에만 쓰입니다.
+
+<details>
+<summary><code>.github/workflows/android-release.yml</code> 전체 내용</summary>
+
+```yaml
+name: Android Release Build (Play Store)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    name: bundleRelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Decode keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret 이 없습니다."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > release-keystore.jks
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build release AAB
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace bundleRelease
+
+      - name: Upload release AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90
+```
+
+</details>
 
 ## 참고
 
